@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+# Private data never belongs in this project.
+*.pem
+*.key
+identities.toml
+.env

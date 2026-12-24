@@ -1,0 +1,54 @@
+# Defaults shared by every sandbox. A profile that extends this one overrides
+# individual settings; lists are replaced as a whole.
+
+[sandbox]
+kit = "claude"
+# The image the kit runs on. Use "" for the kit's own, smaller image.
+template = "docker/sandbox-templates:claude-code-docker"
+cpus = 4
+memory = "8g"
+
+# "present" accepts any version. "25" accepts every 25.x release.
+# ">=2.1" accepts 2.1 and anything newer.
+[tools]
+java = "25"
+node = "24"
+npm = "present"
+npx = "present"
+python = "present"
+pip = "present"
+uv = "present"
+go = "present"
+gcc = "present"
+"g++" = "present"
+make = "present"
+docker = "present"
+docker-engine = "present"
+docker-compose = "present"
+docker-buildx = "present"
+git = "present"
+gh = "present"
+bash = "present"
+zsh = "present"
+oh-my-zsh = "present"
+curl = "present"
+wget = "present"
+jq = "present"
+unzip = "present"
+tmux = "present"        # keeps the Remote Control server running
+claude = ">=2.1.358"     # older versions can lose worktree files and crash in the background
+
+[shell]
+theme = "robbyrussell"
+plugins = ["git"]
+
+[network]
+allow = []
+deny = []
+
+[vscode]
+extensions = ["anthropic.claude-code"]
+
+[remote_control]
+spawn = "same-dir"
+capacity = 5

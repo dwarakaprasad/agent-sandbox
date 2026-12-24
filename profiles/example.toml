@@ -1,0 +1,20 @@
+# Copy this file to ~/.config/sbxctl/profiles/NAME.toml and edit it there.
+# Your own profiles never belong in this project.
+extends = "base"
+
+[sandbox]
+name = "my-project"
+
+[workspace]
+repositories = ["example-owner/my-project"]
+workdir = "my-project"
+
+[identities]
+github = "my-bot"
+
+[tools]
+go = "1.27"
+
+[[skills]]
+repo = "anthropics/skills"
+select = ["pdf"]

@@ -1,0 +1,91 @@
+"""The only module that calls the sbx command line."""
+
+import json
+import re
+import shlex
+import subprocess
+
+from .log import redact
+
+
+class SbxError(Exception):
+    pass
+
+
+def _run(args, timeout, stdin=None):
+    command = ["sbx", "--no-input", *args]
+    try:
+        result = subprocess.run(
+            command,
+            input=stdin if stdin is not None else "",
+            capture_output=True,
+            text=True,
+            errors="replace",
+            timeout=timeout,
+        )
+    except FileNotFoundError:
+        raise SbxError("sbx is not installed or not on PATH") from None
+    except subprocess.TimeoutExpired:
+        raise SbxError(f"sbx {args[0]} did not finish within {timeout}s") from None
+    if result.returncode != 0:
+        detail = redact((result.stderr or result.stdout).strip())
+        raise SbxError(f"sbx {args[0]} failed (exit {result.returncode}): {detail}")
+    return result.stdout
+
+
+def names():
+    return _run(["ls", "--quiet"], timeout=60).split()
+
+
+def builtin_kits():
+    """Kit names this sbx version ships, read from its own help text."""
+    match = re.search(r"Available agents: *(.+)", _run(["create", "--help"], timeout=30))
+    if not match:
+        raise SbxError("could not find the list of built-in kits in the sbx help text")
+    return [name.strip() for name in match.group(1).split(",")]
+
+
+def inspect(name):
+    """Details of one sandbox, or None if it does not exist."""
+    if name not in names():
+        return None
+    return json.loads(_run(["inspect", name, "--json"], timeout=60))
+
+
+def create(name, kit, cpus, memory, template=None):
+    """Create a sandbox. No path is ever passed, so no host folder is mounted."""
+    image = ["--template", template] if template else []
+    _run(
+        ["create", "--name", name, "--cpus", str(cpus), "--memory", memory, *image, kit],
+        timeout=1200,
+    )
+
+
+def start(name):
+    """Start a sandbox and keep it running without a session."""
+    _run(["run", "--detach", "--name", name], timeout=300)
+
+
+def stop(name):
+    _run(["stop", name], timeout=120)
+
+
+def has_directory(name, path):
+    script = f"if [ -d {shlex.quote(path)} ]; then echo yes; else echo no; fi"
+    return run_script(name, script, timeout=120).strip() == "yes"
+
+
+def shell(name, directory):
+    """Open an interactive shell and return its exit code."""
+    login = "command -v zsh >/dev/null && exec zsh -l; exec bash -l"
+    return subprocess.call(["sbx", "exec", "-it", "--workdir", directory, name, "sh", "-c", login])
+
+
+def run_script(name, script, timeout=300):
+    """Run a Bash script inside the sandbox and return its output."""
+    return _run(["exec", "-i", name, "bash", "-s"], timeout=timeout, stdin=script)
+
+
+def remove(name):
+    """Remove one sandbox without asking. Callers handle confirmation."""
+    _run(["rm", "--force", name], timeout=300)
