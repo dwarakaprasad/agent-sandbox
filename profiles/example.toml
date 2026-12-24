@@ -13,7 +13,7 @@ workdir = "my-project"
 github = "my-bot"
 
 [tools]
-go = "1.27"
+go = "1.27"               # needs go.dev in [network] allow if your rules block it
 
 [[skills]]
 repo = "anthropics/skills"

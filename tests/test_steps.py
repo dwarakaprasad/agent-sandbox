@@ -119,7 +119,8 @@ class WorkspaceTest(StepTest):
 
 class GitHubChecksTest(StepTest):
     def results(self, state="running", script=None, secrets=()):
-        profile = {**BOX, "network": {"deny": ["bad.com"]}, "workspace": {"repositories": ["me/a"]}}
+        profile = {**BOX, "network": {"deny": ["bad.com", "worse.com:443", "*.any.com"]},
+                   "workspace": {"repositories": ["me/a"]}}
         with mock.patch.object(sbx, "inspect", return_value={"state": state}), \
                 mock.patch.object(sbx, "run_script", side_effect=script), \
                 mock.patch.object(sbx, "secrets", return_value=set(secrets)):
@@ -130,6 +131,11 @@ class GitHubChecksTest(StepTest):
         self.assertNotIn(PASS, found.values())
         self.assertEqual(found["no personal GitHub secret for all sandboxes"], FAIL)
         self.assertEqual(self.results(script=lambda *a, **k: "")["no key or real token inside"], FAIL)
+
+    def test_denied_hosts_are_tried_with_or_without_a_port(self):
+        found = self.results(script=lambda *a, **k: "Blocked by policy")
+        self.assertEqual((found["bad.com is blocked"], found["worse.com:443 is blocked"]), (PASS, PASS))
+        self.assertNotIn("*.any.com is blocked", found)
 
     def test_stopped_sandbox_is_skipped(self):
         self.assertEqual(self.results(state="stopped")["can read me/a"], SKIPPED)

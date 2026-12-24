@@ -83,7 +83,7 @@ def checks(profile):
         ("Isolation", "no key or real token inside", lambda: _leaks(name)),
         ("Isolation", "no SSH agent inside", lambda: _agent(name)),
     ]
-    denied = [host for host in profile.get("network", {}).get("deny", []) if re.fullmatch(r"[A-Za-z0-9.-]+", host)]
+    denied = [host for host in profile.get("network", {}).get("deny", []) if re.fullmatch(r"[A-Za-z0-9.-]+(:[0-9]+)?", host)]
     for host in denied:
         jobs.append(("Isolation", f"{host} is blocked", lambda host=host: _blocked(name, host)))
 
