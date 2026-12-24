@@ -86,6 +86,11 @@ def run_script(name, script, timeout=300):
     return _run(["exec", "-i", name, "bash", "-s"], timeout=timeout, stdin=script)
 
 
+def interactive(name, command):
+    """Run a command that the user answers in this terminal."""
+    return subprocess.call(["sbx", "exec", "-it", name, *command])
+
+
 def execute(name, command, timeout=60):
     """Run one command inside the sandbox and return its output."""
     return _run(["exec", name, *command], timeout=timeout)

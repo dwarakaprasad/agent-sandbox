@@ -3,8 +3,8 @@
 Provision Docker Sandboxes for Claude Code from a reusable profile.
 
 **In development.** So far it can compare kits, manage the life of a
-sandbox, and set up GitHub access, network rules, repositories, tools, the shell
-and VS Code. Skills and Remote Control are not built yet.
+sandbox, and set up GitHub access, network rules, repositories, tools, the shell,
+VS Code and Claude Code. Skills and Remote Control are not built yet.
 
 ## Usage
 
@@ -19,6 +19,7 @@ bin/sbxctl create NAME        # only create a sandbox and keep it running
 bin/sbxctl status NAME
 bin/sbxctl validate NAME      # check it and write a JSON report
 bin/sbxctl connect NAME       # open a shell; --workdir DIR chooses where
+bin/sbxctl login NAME         # sign in to Claude Code, if needed
 bin/sbxctl code NAME          # open it in a separate VS Code
 bin/sbxctl stop NAME          # files are kept
 bin/sbxctl start NAME
@@ -108,6 +109,23 @@ under GitHub > Settings > Applications, and recreate the sandbox.
 This needs VS Code on your machine and `sbx setup ssh`. Extensions are downloaded
 inside the sandbox, from the two addresses that `base.toml` allows. If your
 profile has its own `[network] allow`, repeat them there.
+
+## Claude Code sign-in
+
+Claude Code uses your claude.ai login. `sbx` keeps that login on your machine and
+shares it with all your sandboxes, so you normally sign in once, not once per
+sandbox. Inside a sandbox there is only a placeholder. Your account's email
+address and organization ID are visible there.
+
+`sbxctl login NAME` signs in if needed. It opens nothing itself: follow the link
+it shows. API keys are not supported.
+
+`validate` checks that the login works and that no real token is in the sandbox.
+It sends one short prompt to Claude's smallest model each time, which counts
+towards your plan's usage.
+
+Claude Code updates itself in the background. Restart a running session to use
+the new version.
 
 ## Identities
 

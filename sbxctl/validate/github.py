@@ -9,7 +9,7 @@ from .. import identities, lifecycle, sbx
 # GitHub App keys use these headers; SSH host keys, which are normal, do not. The
 # header must be followed by key data, so that examples in documentation don't count.
 _LEAKS = r"""
-pattern='ghs_[A-Za-z0-9_.-]{20}|github_pat_[A-Za-z0-9_]{20}|BEGIN (RSA )?PRIVATE KEY-----(\s|\\n)*[A-Za-z0-9+/]{40}'
+pattern='ghs_[A-Za-z0-9_.-]{20}|github_pat_[A-Za-z0-9_]{20}|sk-ant-[a-z]+[0-9]{2}-(?!proxy-managed)[A-Za-z0-9_-]{20}|BEGIN (RSA )?PRIVATE KEY-----(\s|\\n)*[A-Za-z0-9+/]{40}'
 { grep -zrIlsP --exclude-dir=workspace --exclude-dir=node_modules -e "$pattern" /home/agent /etc /run /tmp /var/tmp || true
   for file in /proc/[0-9]*/environ; do
     if grep -zqP -e "$pattern" "$file"; then echo "$file"; fi

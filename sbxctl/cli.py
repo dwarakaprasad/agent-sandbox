@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
 from pathlib import Path
 
-from . import capabilities, config, editor, github_app, identities, kits, lifecycle, sbx, steps, validate
+from . import capabilities, claude, config, editor, github_app, identities, kits, lifecycle, sbx, steps, validate
 from .log import error, info, redact
 
 
@@ -158,6 +158,11 @@ def connect(args):
 
 def code(args):
     editor.open_sandbox(config.load(args.profile), args.workdir)
+    return 0
+
+
+def login(args):
+    claude.login(config.load(args.profile))
     return 0
 
 
@@ -313,6 +318,7 @@ def build_parser():
         ("validate", validate_sandbox, "check a sandbox and write a report"),
         ("connect", connect, "open a shell in a sandbox"),
         ("code", code, "open a sandbox in a separate VS Code without your GitHub login"),
+        ("login", login, "sign in to Claude Code with claude.ai, if needed"),
         ("delete", delete, "delete a sandbox, unless it holds unpushed work"),
         ("recreate", recreate, "delete a sandbox, create it again and provision it"),
     ]:
