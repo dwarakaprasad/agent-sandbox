@@ -163,10 +163,14 @@ def workdir(profile, override=None):
     return WORKSPACE if chosen == "." else f"{WORKSPACE}/{chosen}"
 
 
+def existing_workdir(profile, override=None):
+    name, directory = name_of(profile), workdir(profile, override)
+    if not sbx.has_directory(name, directory):
+        raise LifecycleError(f"{directory} does not exist in {name}; choose another with --workdir")
+    return directory
+
+
 def connect(profile, override=None):
     name = name_of(profile)
     require(name)
-    directory = workdir(profile, override)
-    if not sbx.has_directory(name, directory):
-        raise LifecycleError(f"{directory} does not exist in {name}; choose another with --workdir")
-    return sbx.shell(name, directory)
+    return sbx.shell(name, existing_workdir(profile, override))

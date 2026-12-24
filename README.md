@@ -3,8 +3,8 @@
 Provision Docker Sandboxes for Claude Code from a reusable profile.
 
 **In development.** So far it can compare kits, manage the life of a
-sandbox, and give it GitHub access, network rules, cloned repositories and
-missing tools. VS Code, skills and Remote Control are not built yet.
+sandbox, and give it GitHub access, network rules, cloned repositories,
+missing tools and a configured shell. VS Code, skills and Remote Control are not built yet.
 
 ## Usage
 
@@ -41,6 +41,23 @@ checked. `--discard-work` skips the check, but still asks for the name.
 - `services`: connects OpenAI, Google and OpenRouter keys.
 - `workspace`: clones missing repositories. Existing clones are left alone.
 - `tools`: installs what `[tools]` asks for and the image lacks.
+- `shell`: sets up Zsh with your Oh My Zsh theme and plugins, and `JAVA_HOME`.
+
+`connect` and `up` start in the profile's `workdir`; `--workdir DIR` chooses
+another for that call.
+
+### Shell
+
+`connect` and an SSH login open Zsh. Single commands over SSH run in Bash,
+because `sbx` always starts Bash there. Both find the same tools and variables.
+
+`sbxctl` manages a marked block in `~/.zshrc`, `~/.zshenv`, `~/.profile` and
+`/etc/sandbox-persistent.sh`. Lines you add outside it are kept until the sandbox
+is recreated. Commands started directly with `sbx exec NAME COMMAND` find the
+tools, but don't load variables such as `JAVA_HOME`.
+
+To use `ssh NAME.sbx`, run `sbx setup ssh` once on your machine. It adds an
+`Include` line to `~/.ssh/config`. `validate` reports SSH as PENDING until then.
 
 ### Tool versions
 

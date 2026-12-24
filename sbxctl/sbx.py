@@ -86,6 +86,37 @@ def run_script(name, script, timeout=300):
     return _run(["exec", "-i", name, "bash", "-s"], timeout=timeout, stdin=script)
 
 
+def execute(name, command, timeout=60):
+    """Run one command inside the sandbox and return its output."""
+    return _run(["exec", name, *command], timeout=timeout)
+
+
+def ssh_ready(name):
+    """Whether this machine's SSH client knows how to reach sandboxes."""
+    try:
+        found = subprocess.run(["ssh", "-G", f"{name}.sbx"], capture_output=True, text=True, timeout=20)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return re.search(r"^proxycommand .*sbx.* ssh proxy", found.stdout, re.M) is not None
+
+
+def ssh(name, command, forward_agent=False, interactive=False, timeout=60):
+    """Run a command over SSH and return its output.
+
+    With interactive, open a login shell as a person would and type the command.
+    """
+    options = ["-tt" if interactive else "-T", "-o", "BatchMode=yes", *(["-A"] if forward_agent else [])]
+    typed = f"{command}\nexit\n" if interactive else ""
+    try:
+        done = subprocess.run(["ssh", *options, f"{name}.sbx", *([] if interactive else [command])], input=typed,
+                              capture_output=True, text=True, errors="replace", timeout=timeout)
+    except (OSError, subprocess.TimeoutExpired):
+        raise SbxError(f"SSH to {name}.sbx did not finish") from None
+    if done.returncode != 0:
+        raise SbxError(f"SSH to {name}.sbx failed (exit {done.returncode}): {redact(done.stderr.strip())}")
+    return done.stdout
+
+
 def secrets(name=None):
     """Services with a stored secret, for one sandbox or for all of them."""
     scope = ["--sandbox", name] if name else ["--global"]

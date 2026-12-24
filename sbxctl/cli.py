@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import shlex
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
 from pathlib import Path
@@ -111,7 +112,12 @@ def up(args):
     else:
         lifecycle.create(profile)
     steps.run(profile, approved=args.approve_replace)
-    return validate_sandbox(args)
+    directory = lifecycle.existing_workdir(profile, args.workdir)
+    code = validate_sandbox(args)
+    if code == 0:
+        option = f" --workdir {shlex.quote(args.workdir)}" if args.workdir else ""
+        info(f"{name}: ready in {directory}; connect with: sbxctl connect {args.profile}{option}")
+    return code
 
 
 def plan(args):
@@ -307,7 +313,7 @@ def build_parser():
         command = commands.add_parser(name, help=text)
         command.add_argument("profile", metavar="PROFILE")
         command.set_defaults(run=run)
-        if name == "connect":
+        if name in ("up", "connect"):
             command.add_argument("--workdir", metavar="DIR", help="directory inside the workspace to start in")
         if name in ("up", "provision", "recreate"):
             command.add_argument("--approve-replace", action="append", default=[], metavar="TOOL",
