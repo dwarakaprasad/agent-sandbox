@@ -20,9 +20,9 @@ class Check:
 
 
 def run(profile):
-    from . import access, github, sandbox, tools
+    from . import access, github, sandbox, tools, vscode
 
-    return sandbox.checks(profile) + access.checks(profile) + github.checks(profile) + tools.checks(profile)
+    return [check for area in (sandbox, access, github, tools, vscode) for check in area.checks(profile)]
 
 
 def write_report(name, checks):

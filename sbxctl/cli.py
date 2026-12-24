@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
 from pathlib import Path
 
-from . import capabilities, config, github_app, identities, kits, lifecycle, sbx, steps, validate
+from . import capabilities, config, editor, github_app, identities, kits, lifecycle, sbx, steps, validate
 from .log import error, info, redact
 
 
@@ -154,6 +154,11 @@ def recreate(args):
 
 def connect(args):
     return lifecycle.connect(config.load(args.profile), args.workdir)
+
+
+def code(args):
+    editor.open_sandbox(config.load(args.profile), args.workdir)
+    return 0
 
 
 def status(args):
@@ -307,13 +312,14 @@ def build_parser():
         ("status", status, "show the state of a sandbox"),
         ("validate", validate_sandbox, "check a sandbox and write a report"),
         ("connect", connect, "open a shell in a sandbox"),
+        ("code", code, "open a sandbox in a separate VS Code without your GitHub login"),
         ("delete", delete, "delete a sandbox, unless it holds unpushed work"),
         ("recreate", recreate, "delete a sandbox, create it again and provision it"),
     ]:
         command = commands.add_parser(name, help=text)
         command.add_argument("profile", metavar="PROFILE")
         command.set_defaults(run=run)
-        if name in ("up", "connect"):
+        if name in ("up", "connect", "code"):
             command.add_argument("--workdir", metavar="DIR", help="directory inside the workspace to start in")
         if name in ("up", "provision", "recreate"):
             command.add_argument("--approve-replace", action="append", default=[], metavar="TOOL",

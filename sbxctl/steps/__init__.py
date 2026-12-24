@@ -1,6 +1,6 @@
 """Bring an existing sandbox in line with its profile. Every step can be rerun."""
 
-from . import credentials, network, shell, tools, workspace
+from . import credentials, network, shell, tools, vscode, workspace
 
 # In the order they run: cloning needs both network access and credentials.
 STEPS = {
@@ -10,6 +10,7 @@ STEPS = {
     "workspace": workspace.apply,
     "tools": tools.apply,
     "shell": shell.apply,
+    "vscode": vscode.apply,
 }
 
 
@@ -24,4 +25,4 @@ def run(profile, only=None, approved=()):
 
 def gaps(profile):
     """What a run would change, leaving out tools."""
-    return network.gaps(profile) + credentials.gaps(profile) + workspace.gaps(profile) + shell.gaps(profile)
+    return [gap for step in (network, credentials, workspace, shell, vscode) for gap in step.gaps(profile)]

@@ -3,8 +3,8 @@
 Provision Docker Sandboxes for Claude Code from a reusable profile.
 
 **In development.** So far it can compare kits, manage the life of a
-sandbox, and give it GitHub access, network rules, cloned repositories,
-missing tools and a configured shell. VS Code, skills and Remote Control are not built yet.
+sandbox, and set up GitHub access, network rules, repositories, tools, the shell
+and VS Code. Skills and Remote Control are not built yet.
 
 ## Usage
 
@@ -19,6 +19,7 @@ bin/sbxctl create NAME        # only create a sandbox and keep it running
 bin/sbxctl status NAME
 bin/sbxctl validate NAME      # check it and write a JSON report
 bin/sbxctl connect NAME       # open a shell; --workdir DIR chooses where
+bin/sbxctl code NAME          # open it in a separate VS Code
 bin/sbxctl stop NAME          # files are kept
 bin/sbxctl start NAME
 bin/sbxctl restart NAME
@@ -43,7 +44,9 @@ checked. `--discard-work` skips the check, but still asks for the name.
 - `tools`: installs what `[tools]` asks for and the image lacks.
 - `shell`: sets up Zsh with your Oh My Zsh theme and plugins, and `JAVA_HOME`.
 
-`connect` and `up` start in the profile's `workdir`; `--workdir DIR` chooses
+- `vscode`: tells VS Code, in the sandbox only, to use Zsh and the bot's Git access.
+
+`connect`, `code` and `up` start in the profile's `workdir`; `--workdir DIR` chooses
 another for that call.
 
 ### Shell
@@ -78,6 +81,33 @@ You can choose versions of Java, Node.js, Go, uv and Claude Code. The other tool
 come from the image or from Ubuntu's packages, so they accept only `"present"`.
 Docker must come with the image. If your network rules block a download,
 `sbxctl` names the host to add to `[network] allow` before installing anything.
+
+## VS Code
+
+> **Warning: a VS Code that is signed in to GitHub leaks your personal token into
+> the sandbox.** It passes the login to extensions on the remote side, such as
+> GitHub Copilot and GitHub Pull Requests, without asking. Anything running in the
+> sandbox could then read the token. We saw this with VS Code 1.151.1, and found
+> no setting or policy in the official documentation that prevents it.
+
+Always open sandboxes with `sbxctl code NAME`. It starts a separate VS Code with
+its own data folder, `~/.local/share/sbxctl/vscode`, which has no GitHub login.
+Your normal VS Code is not used or changed.
+
+- **Don't sign in to GitHub in that window,** and don't connect to a sandbox from
+  your normal VS Code while it is signed in.
+- Git and `gh` work without a login, because they use the bot.
+- Copilot is not available there. The Claude Code extension is installed.
+- Your theme and shortcuts don't carry over. You can change them in that window.
+
+`sbxctl code` and `validate` search the sandbox's VS Code processes for personal
+GitHub tokens and fail if they find one. A search can only find a token that is
+there at that moment. If one is found, close the window, revoke VS Code's access
+under GitHub > Settings > Applications, and recreate the sandbox.
+
+This needs VS Code on your machine and `sbx setup ssh`. Extensions are downloaded
+inside the sandbox, from the two addresses that `base.toml` allows. If your
+profile has its own `[network] allow`, repeat them there.
 
 ## Identities
 

@@ -43,7 +43,9 @@ theme = "robbyrussell"
 plugins = ["git"]
 
 [network]
-allow = []
+# VS Code downloads extensions from these. A profile with its own allow list
+# replaces this one, so repeat them there if you use VS Code.
+allow = ["*.gallery.vsassets.io", "*.gallerycdn.vsassets.io"]
 deny = []
 
 [vscode]
