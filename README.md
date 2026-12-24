@@ -4,7 +4,7 @@ Provision Docker Sandboxes for Claude Code from a reusable profile.
 
 **In development.** So far it can compare kits, manage the life of a
 sandbox, and set up GitHub access, network rules, repositories, tools, the shell,
-VS Code, Claude Code and skills. Remote Control is not built yet.
+VS Code, Claude Code, skills and Remote Control.
 
 ## Usage
 
@@ -21,6 +21,7 @@ bin/sbxctl validate NAME      # check it and write a JSON report
 bin/sbxctl connect NAME       # open a shell; --workdir DIR chooses where
 bin/sbxctl login NAME         # sign in to Claude Code, if needed
 bin/sbxctl code NAME          # open it in a separate VS Code
+bin/sbxctl remote start NAME  # work from claude.ai/code or the Claude app
 bin/sbxctl stop NAME          # files are kept
 bin/sbxctl start NAME
 bin/sbxctl restart NAME
@@ -127,6 +128,47 @@ towards your plan's usage.
 
 Claude Code updates itself in the background. Restart a running session to use
 the new version.
+
+## Remote Control
+
+Work in a sandbox from claude.ai/code or the Claude mobile app, with nobody at
+the sandbox's terminal:
+
+```bash
+bin/sbxctl remote start NAME [--workdir DIR] [--spawn MODE] [--capacity N]
+bin/sbxctl remote status NAME
+bin/sbxctl remote stop NAME
+```
+
+| Mode | New sessions work in |
+|---|---|
+| `same-dir` | the same directory, sharing its files |
+| `worktree` | their own Git worktree; needs a repository |
+| `session` | one session only; `--capacity` doesn't apply |
+
+The defaults come from `[remote_control]` in the profile. One server runs per
+sandbox.
+
+The first start in a repository asks whether you trust the folder and want to
+enable Remote Control. Answer in your terminal; it returns by itself. Later
+starts ask nothing, until you recreate the sandbox.
+
+- **Your machine must stay on and online.** After about 10 minutes without a
+  network the server ends. `remote status` says so; start it again.
+- **A new chat can take a while to connect.** The page shows "Connecting to your
+  computer" meanwhile. `sbx` 0.57.0 blocks the request Claude uses to notice new
+  chats at once, so Claude falls back to checking about every 25 to 35 seconds.
+  Some chats have taken several minutes.
+- `restart`, `stop` and a reboot end the server. Start it again afterwards.
+- Starting again in the same directory within about four hours brings earlier
+  sessions back.
+- Claude updates itself, but a running server keeps its version. `remote status`
+  says when to stop and start it.
+- `sbx` turns off Claude Code's permission questions inside sandboxes, so remote
+  sessions act without asking.
+
+This needs a paid Claude plan and `sbx settings set claude.remoteControl true`,
+which applies to all sandboxes. The credentials stay on your machine.
 
 ## Skills
 

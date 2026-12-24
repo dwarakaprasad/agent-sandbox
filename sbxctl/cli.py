@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
 from pathlib import Path
 
-from . import capabilities, claude, config, editor, github_app, identities, kits, lifecycle, sbx, steps, validate
+from . import capabilities, claude, config, editor, github_app, identities, kits, lifecycle, remote, sbx, steps, validate
 from .log import error, info, redact
 
 
@@ -166,6 +166,29 @@ def login(args):
     return 0
 
 
+def remote_start(args):
+    server = remote.start(config.load(args.profile), args.workdir, args.spawn, args.capacity)
+    _table(remote.describe(server))
+    return 0
+
+
+def remote_stop(args):
+    profile = config.load(args.profile)
+    stopped = remote.stop(profile)
+    print(f"{lifecycle.name_of(profile)}: Remote Control " + ("stopped" if stopped else "was not running"))
+    return 0
+
+
+def remote_status(args):
+    name = lifecycle.name_of(config.load(args.profile))
+    if lifecycle.require(name).get("state") != "running":
+        print(f"{name} is not running, so neither is Remote Control")
+        return 1
+    server = remote.read(name)
+    _table(remote.describe(server))
+    return 0 if server.state == "connected" else 1
+
+
 def status(args):
     name = lifecycle.name_of(config.load(args.profile))
     details = sbx.inspect(name)
@@ -307,6 +330,12 @@ def _skill_name(value):
     return value
 
 
+def _capacity(value):
+    if not value.isdecimal() or int(value) < 1:
+        raise argparse.ArgumentTypeError("must be a whole number of 1 or more")
+    return int(value)
+
+
 def _reference(value):
     if not value or value.startswith("-"):
         raise argparse.ArgumentTypeError("must be a name or reference")
@@ -370,6 +399,24 @@ def build_parser():
         if name == "add":
             command.add_argument("repository", metavar="OWNER/REPOSITORY", type=_reference)
         command.add_argument("names", metavar="SKILL", nargs="+", type=_skill_name)
+        command.set_defaults(run=run)
+
+    control = commands.add_parser("remote", help="run Claude Code's Remote Control server")
+    control_commands = control.add_subparsers(required=True, metavar="COMMAND")
+    for name, run, text in [
+        ("start", remote_start, "start the server and keep it running"),
+        ("stop", remote_stop, "stop the server"),
+        ("status", remote_status, "show whether the server is connected"),
+    ]:
+        command = control_commands.add_parser(name, help=text)
+        command.add_argument("profile", metavar="PROFILE")
+        if name == "start":
+            command.add_argument("--workdir", metavar="DIR", help="directory inside the workspace to serve")
+            command.add_argument("--spawn", choices=remote.MODES,
+                                 help="where new sessions work: the same directory, a Git worktree each, "
+                                      "or only one session (default: the profile's)")
+            command.add_argument("--capacity", type=_capacity, metavar="N",
+                                 help="most sessions at a time (default: the profile's)")
         command.set_defaults(run=run)
 
     for name, run, text in [
