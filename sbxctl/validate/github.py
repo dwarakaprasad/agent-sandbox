@@ -6,12 +6,13 @@ import shlex
 from . import FAIL, PASS, SKIPPED, Check
 from .. import identities, lifecycle, sbx
 
-# GitHub App keys use these headers. SSH host keys, which are normal, do not.
+# GitHub App keys use these headers; SSH host keys, which are normal, do not. The
+# header must be followed by key data, so that examples in documentation don't count.
 _LEAKS = r"""
-pattern='ghs_[A-Za-z0-9_.-]{20}|github_pat_[A-Za-z0-9_]{20}|BEGIN (RSA )?PRIVATE KEY'
-{ grep -rIlsE --exclude-dir=workspace --exclude-dir=node_modules -e "$pattern" /home/agent /etc /run /tmp /var/tmp || true
+pattern='ghs_[A-Za-z0-9_.-]{20}|github_pat_[A-Za-z0-9_]{20}|BEGIN (RSA )?PRIVATE KEY-----(\s|\\n)*[A-Za-z0-9+/]{40}'
+{ grep -zrIlsP --exclude-dir=workspace --exclude-dir=node_modules -e "$pattern" /home/agent /etc /run /tmp /var/tmp || true
   for file in /proc/[0-9]*/environ; do
-    if tr '\0' '\n' < "$file" 2>/dev/null | grep -qE -e "$pattern"; then echo "$file"; fi
+    if grep -zqP -e "$pattern" "$file"; then echo "$file"; fi
   done
 } 2>/dev/null
 echo complete

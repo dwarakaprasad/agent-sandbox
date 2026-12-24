@@ -12,7 +12,7 @@ class SbxError(Exception):
     pass
 
 
-def _run(args, timeout, stdin=None):
+def _run(args, timeout, stdin=None, accept=(0,)):
     command = ["sbx", "--no-input", *args]
     try:
         result = subprocess.run(
@@ -27,7 +27,7 @@ def _run(args, timeout, stdin=None):
         raise SbxError("sbx is not installed or not on PATH") from None
     except subprocess.TimeoutExpired:
         raise SbxError(f"sbx {args[0]} did not finish within {timeout}s") from None
-    if result.returncode != 0:
+    if result.returncode not in accept:
         detail = redact((result.stderr or result.stdout).strip())
         raise SbxError(f"sbx {args[0]} failed (exit {result.returncode}): {detail}")
     return result.stdout
@@ -109,6 +109,15 @@ def network_rules(name):
     rules = json.loads(_run(["policy", "ls", "--type", "network", "--json"], timeout=60))["rules"] or []
     return [rule for rule in rules if rule.get("scope") == f"sandbox:{name}"
             and rule.get("editable") and rule.get("provenance", {}).get("created_via") == "added"]
+
+
+def host_allowed(name, host):
+    """Whether this sandbox may connect to the host. sbx exits with 1 when it may not."""
+    answer = _run(["policy", "check", "network", "--json", "--sandbox", name, host], timeout=60, accept=(0, 1))
+    try:
+        return json.loads(answer)["allowed"]
+    except (ValueError, KeyError):
+        raise SbxError(f"could not check network access to {host}") from None
 
 
 def add_network_rule(name, decision, host):

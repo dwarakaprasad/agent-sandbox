@@ -23,6 +23,12 @@ fi
 """
 
 
+def gaps(profile):
+    name = lifecycle.name_of(profile)
+    return [f"clone {repository}" for repository in profile.get("workspace", {}).get("repositories", [])
+            if not sbx.has_directory(name, f"{lifecycle.WORKSPACE}/{repository.split('/')[1]}/.git")]
+
+
 def apply(profile):
     name = lifecycle.name_of(profile)
     for repository in profile.get("workspace", {}).get("repositories", []):

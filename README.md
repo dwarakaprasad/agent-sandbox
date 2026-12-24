@@ -3,8 +3,8 @@
 Provision Docker Sandboxes for Claude Code from a reusable profile.
 
 **In development.** So far it can compare kits, manage the life of a
-sandbox, and give it GitHub access, network rules and cloned repositories. Tool
-installation, VS Code, skills and Remote Control are not built yet.
+sandbox, and give it GitHub access, network rules, cloned repositories and
+missing tools. VS Code, skills and Remote Control are not built yet.
 
 ## Usage
 
@@ -13,6 +13,7 @@ Add your GitHub App (see below), copy `profiles/example.toml` to
 
 ```bash
 bin/sbxctl up NAME            # create or start, provision and validate
+bin/sbxctl plan NAME          # show what provision would change
 bin/sbxctl provision NAME     # apply profile changes; --only STEP runs one step
 bin/sbxctl create NAME        # only create a sandbox and keep it running
 bin/sbxctl status NAME
@@ -39,6 +40,27 @@ checked. `--discard-work` skips the check, but still asks for the name.
 - `github`: connects the GitHub App and makes the bot the commit author.
 - `services`: connects OpenAI, Google and OpenRouter keys.
 - `workspace`: clones missing repositories. Existing clones are left alone.
+- `tools`: installs what `[tools]` asks for and the image lacks.
+
+### Tool versions
+
+In `[tools]`, `"present"` accepts any version, `"24"` any 24.x release, and
+`">=2.1"` that version or newer. Tools that already match are left alone.
+
+A tool with a conflicting version is never replaced without your approval. The
+default image has Node.js 22 and the default profile asks for 24, so a new
+sandbox needs:
+
+```bash
+bin/sbxctl up NAME --approve-replace node
+```
+
+Claude Code is the exception: a `>=` minimum updates it without asking.
+
+You can choose versions of Java, Node.js, Go, uv and Claude Code. The other tools
+come from the image or from Ubuntu's packages, so they accept only `"present"`.
+Docker must come with the image. If your network rules block a download,
+`sbxctl` names the host to add to `[network] allow` before installing anything.
 
 ## Identities
 

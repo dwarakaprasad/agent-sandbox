@@ -99,7 +99,7 @@ def create(args):
 def provision(args):
     profile = _load_checked(args.profile)
     lifecycle.require(lifecycle.name_of(profile))
-    steps.run(profile, args.only)
+    steps.run(profile, args.only, args.approve_replace)
     return 0
 
 
@@ -110,8 +110,28 @@ def up(args):
         lifecycle.start(name)
     else:
         lifecycle.create(profile)
-    steps.run(profile)
+    steps.run(profile, approved=args.approve_replace)
     return validate_sandbox(args)
+
+
+def plan(args):
+    profile = _load_checked(args.profile)
+    name = lifecycle.name_of(profile)
+    details = sbx.inspect(name)
+    if details is None:
+        print(f"{name} does not exist. sbxctl up {args.profile} would create and provision it.")
+        return 0
+    if details.get("state") != "running":
+        raise lifecycle.LifecycleError(f"{name} is not running, so it cannot be examined; start it first")
+    for gap in steps.gaps(profile):
+        print(gap)
+    results = steps.tools.find(name, profile.get("tools", {}))
+    rows = [[steps.tools.action(r), r.tool, r.version or "-", r.required] for r in results]
+    changes = [row for row in rows if row[0] != steps.tools.KEEP]
+    if changes:
+        _table([["ACTION", "TOOL", "HAS", "NEEDS"], *changes])
+    print(f"{len(rows) - len(changes)} of {len(rows)} tools already match")
+    return 0
 
 
 def delete(args):
@@ -122,7 +142,7 @@ def delete(args):
 def recreate(args):
     profile = _load_checked(args.profile)
     lifecycle.recreate(profile, args.discard_work)
-    steps.run(profile)
+    steps.run(profile, approved=args.approve_replace)
     return 0
 
 
@@ -272,6 +292,7 @@ def build_parser():
 
     for name, run, text in [
         ("up", up, "create or start a sandbox, provision it and validate it"),
+        ("plan", plan, "show what provision would change, and change nothing"),
         ("create", create, "create a sandbox and start it"),
         ("provision", provision, "bring a sandbox in line with its profile"),
         ("start", _on_sandbox(lifecycle.start), "start a sandbox and keep it running"),
@@ -288,6 +309,10 @@ def build_parser():
         command.set_defaults(run=run)
         if name == "connect":
             command.add_argument("--workdir", metavar="DIR", help="directory inside the workspace to start in")
+        if name in ("up", "provision", "recreate"):
+            command.add_argument("--approve-replace", action="append", default=[], metavar="TOOL",
+                                 choices=list(capabilities.PROBES),
+                                 help="allow replacing a tool whose version conflicts; repeatable")
         if name == "provision":
             command.add_argument("--only", choices=list(steps.STEPS), help="run a single step")
         if name in ("delete", "recreate"):

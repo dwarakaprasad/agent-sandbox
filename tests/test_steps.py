@@ -139,6 +139,12 @@ class GitHubChecksTest(StepTest):
         leak.write_text("token ghs_" + "a" * 30)
         script = github._LEAKS.replace("/home/agent /etc /run /tmp /var/tmp", str(self.home))
         self.assertIn(str(leak), self.bash("", script))
+        header = "-----BEGIN RSA " + "PRIVATE KEY-----"
+        for text, expected in [(header + "\n...\n", False), (header + "\n" + "Ab1/" * 16, True),
+                               ('"' + header + "\\n" + "Ab1/" * 16, True)]:
+            leak.write_text(text)
+            with self.subTest(text):
+                self.assertEqual(str(leak) in self.bash("", script), expected)
 
 
 class ProfileTest(StepTest):

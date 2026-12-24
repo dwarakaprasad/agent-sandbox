@@ -25,6 +25,13 @@ done
 """
 
 
+def gaps(profile):
+    name = lifecycle.name_of(profile)
+    wanted, stored = set(profile.get("identities", {})), sbx.secrets(name) & config.SERVICES
+    return ([f"connect {service}" for service in sorted(wanted - stored)]
+            + [f"disconnect {service}" for service in sorted(stored - wanted)])
+
+
 def _apply(name, service, identity):
     if identity:
         identities.get(service, identity)
