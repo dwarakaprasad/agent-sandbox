@@ -44,3 +44,7 @@ App. Follow [Setup](docs/setup.md).
 
 `sbxctl` uses only Python's standard library. Run the tests with
 `python3 -m unittest`.
+
+## License
+
+[Apache License 2.0](LICENSE)
