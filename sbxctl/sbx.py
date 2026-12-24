@@ -86,6 +86,39 @@ def run_script(name, script, timeout=300):
     return _run(["exec", "-i", name, "bash", "-s"], timeout=timeout, stdin=script)
 
 
+def secrets(name=None):
+    """Services with a stored secret, for one sandbox or for all of them."""
+    scope = ["--sandbox", name] if name else ["--global"]
+    listed = json.loads(_run(["secret", "ls", "--json", *scope], timeout=60))["secrets"] or []
+    wanted = name or "global"
+    return {item["name"] for item in listed if item["type"] == "service" and item["scope"] == wanted}
+
+
+def set_secret(name, service, command, refresh):
+    """Store the command that fetches a credential, for this sandbox only."""
+    _run(["secret", "set", service, "--sandbox", name, "--command", command, "--refresh", refresh, "--force"],
+         timeout=120)
+
+
+def remove_secret(name, service):
+    _run(["secret", "rm", service, "--sandbox", name, "--force"], timeout=60)
+
+
+def network_rules(name):
+    """Rules added to this sandbox, leaving out the kit's and machine-wide ones."""
+    rules = json.loads(_run(["policy", "ls", "--type", "network", "--json"], timeout=60))["rules"] or []
+    return [rule for rule in rules if rule.get("scope") == f"sandbox:{name}"
+            and rule.get("editable") and rule.get("provenance", {}).get("created_via") == "added"]
+
+
+def add_network_rule(name, decision, host):
+    _run(["policy", decision, "network", host, "--sandbox", name], timeout=60)
+
+
+def remove_network_rule(name, rule_id):
+    _run(["policy", "rm", "network", "--id", rule_id, "--sandbox", name, "--force"], timeout=60)
+
+
 def remove(name):
     """Remove one sandbox without asking. Callers handle confirmation."""
     _run(["rm", "--force", name], timeout=300)

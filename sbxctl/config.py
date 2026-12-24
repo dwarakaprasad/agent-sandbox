@@ -9,12 +9,15 @@ from .capabilities import PRESENT, PROBES
 
 SHIPPED_PROFILES = Path(__file__).resolve().parent.parent / "profiles"
 
-SERVICES = {"github", "openai", "google", "groq", "mistral", "nebius", "openrouter", "xai"}
+# Services whose key sbx keeps out of the sandbox with the claude kit. It never
+# injected keys for groq, mistral, nebius and xai when tested with sbx 0.57.0.
+SERVICES = {"github", "openai", "google", "openrouter"}
 SPAWN_MODES = {"same-dir", "worktree", "session"}
 
 _SANDBOX_NAME = re.compile(r"(?=.{2,63}\Z)[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*")
 _PROFILE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
-_REPOSITORY = re.compile(r"[A-Za-z0-9-]+/[A-Za-z0-9._-]+")
+_REPOSITORY = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]*/(?!\.{1,2}\Z)[A-Za-z0-9._][A-Za-z0-9._-]*")
+_HOST = re.compile(r"[A-Za-z0-9*\[][A-Za-z0-9*.:/\[\]-]*")
 _SIMPLE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 _MEMORY = re.compile(r"[1-9][0-9]*[mg]")
 _VERSION = re.compile(r"(>=)?[0-9]+(\.[0-9]+)*")
@@ -31,6 +34,10 @@ def config_dir():
 
 def _strings(value):
     return isinstance(value, list) and all(isinstance(item, str) and item for item in value)
+
+
+def _hosts(value):
+    return _strings(value) and all(_HOST.fullmatch(item) for item in value)
 
 
 def _whole_number(value):
@@ -59,8 +66,9 @@ _SCHEMA = {
     },
     "workspace": {
         "repositories": (
-            lambda v: _strings(v) and all(_REPOSITORY.fullmatch(item) for item in v),
-            'a list of "OWNER/REPOSITORY" names',
+            lambda v: _strings(v) and all(_REPOSITORY.fullmatch(item) for item in v)
+            and len({item.split("/")[1].lower() for item in v}) == len(v),
+            'a list of "OWNER/REPOSITORY" names, each with a different REPOSITORY',
         ),
         "workdir": (is_workdir, "a path inside the workspace, without .."),
     },
@@ -72,8 +80,8 @@ _SCHEMA = {
         ),
     },
     "network": {
-        "allow": (_strings, "a list of host names"),
-        "deny": (_strings, "a list of host names"),
+        "allow": (_hosts, "a list of host names"),
+        "deny": (_hosts, "a list of host names"),
     },
     "vscode": {
         "extensions": (
@@ -101,7 +109,7 @@ def _check_section(name, table):
             if service == "anthropic":
                 raise ConfigError("[identities] anthropic is not supported: Claude Code uses the claude.ai login")
             if service not in SERVICES:
-                raise ConfigError(f"[identities] unknown service: {service}")
+                raise ConfigError(f"[identities] unsupported service: {service}")
             if not _matches(_SIMPLE_NAME)(identity):
                 raise ConfigError(f"[identities] {service} must be the name of an identity")
         return
@@ -143,6 +151,10 @@ def _find(name):
     raise ConfigError(f"profile {name} not found; expected {config_dir() / 'profiles' / (name + '.toml')}")
 
 
+def user_profiles():
+    return sorted(path.stem for path in (config_dir() / "profiles").glob("*.toml"))
+
+
 def _merge(base, override):
     """Settings in override win. Tables are merged; lists are replaced."""
     merged = dict(base)
@@ -168,4 +180,10 @@ def load(name, _seen=()):
         _check(profile)
     except ConfigError as exc:
         raise ConfigError(f"{path}: {exc}") from None
-    return _merge(load(parent, (*_seen, name)), profile) if parent is not None else profile
+    if parent is not None:
+        profile = _merge(load(parent, (*_seen, name)), profile)
+    network = profile.get("network", {})
+    both = set(network.get("allow", [])) & set(network.get("deny", []))
+    if both:
+        raise ConfigError(f"{path}: [network] both allows and denies {', '.join(sorted(both))}")
+    return profile

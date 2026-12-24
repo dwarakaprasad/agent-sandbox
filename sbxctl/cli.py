@@ -4,8 +4,9 @@ import argparse
 import json
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
+from pathlib import Path
 
-from . import capabilities, config, kits, lifecycle, sbx, validate
+from . import capabilities, config, github_app, identities, kits, lifecycle, sbx, steps, validate
 from .log import error, info, redact
 
 
@@ -83,9 +84,34 @@ def _on_sandbox(action):
     return run
 
 
+def _load_checked(name):
+    """A profile whose identities exist, checked before anything is changed."""
+    profile = config.load(name)
+    identities.check_profile(profile)
+    return profile
+
+
 def create(args):
-    lifecycle.create(config.load(args.profile))
+    lifecycle.create(_load_checked(args.profile))
     return 0
+
+
+def provision(args):
+    profile = _load_checked(args.profile)
+    lifecycle.require(lifecycle.name_of(profile))
+    steps.run(profile, args.only)
+    return 0
+
+
+def up(args):
+    profile = _load_checked(args.profile)
+    name = lifecycle.name_of(profile)
+    if name in sbx.names():
+        lifecycle.start(name)
+    else:
+        lifecycle.create(profile)
+    steps.run(profile)
+    return validate_sandbox(args)
 
 
 def delete(args):
@@ -94,7 +120,9 @@ def delete(args):
 
 
 def recreate(args):
-    lifecycle.recreate(config.load(args.profile), args.discard_work)
+    profile = _load_checked(args.profile)
+    lifecycle.recreate(profile, args.discard_work)
+    steps.run(profile)
     return 0
 
 
@@ -125,9 +153,82 @@ def validate_sandbox(args):
     return 1 if any(check.status == validate.FAIL for check in checks) else 0
 
 
+def _ask(question):
+    try:
+        answer = input(question).strip()
+    except EOFError:
+        answer = ""
+    if not answer:
+        raise config.ConfigError("nothing entered; nothing was saved")
+    return answer
+
+
+def _choose_installation(found):
+    if not found:
+        raise config.ConfigError("this App is not installed on any account; install it on GitHub first")
+    if len(found) == 1:
+        return found[0]
+    for number, item in enumerate(found, 1):
+        print(f"{number}. {item['account']['login']}")
+    answer = _ask("Installation number: ")
+    if not answer.isdecimal() or not 1 <= int(answer) <= len(found):
+        raise config.ConfigError("not one of the listed numbers; nothing was saved")
+    return found[int(answer) - 1]
+
+
+def identity_add(args):
+    if args.name in identities.load().get(args.service, {}):
+        raise config.ConfigError(f"{args.service} identity {args.name} already exists")
+    if args.service != "github":
+        key = Path(_ask("Path of the file holding the key: ")).expanduser().absolute()
+        identities.read_key(key)
+        identities.add(args.service, args.name, {"key_file": str(key)})
+        print(f"Saved {args.service} identity {args.name}. The key itself was not tested.")
+        return 0
+    app = _ask("Client ID (or App ID): ")
+    key = Path(_ask("Path of the private key file: ")).expanduser().absolute()
+    identities.check_private(key)
+    entry = {"app_id" if app.isdecimal() else "client_id": app, "private_key": str(key)}
+    jwt = github_app.app_jwt(entry)
+    entry["bot"] = github_app.bot_name(jwt)
+    chosen = _choose_installation(github_app.installations(jwt))
+    entry["installation_id"] = str(chosen["id"])
+    github_app.installation_token(entry)  # proves the identity works; the token is dropped
+    identities.add(args.service, args.name, entry)
+    print(f"Saved {args.service} identity {args.name}: {entry['bot']} on {chosen['account']['login']}")
+    return 0
+
+
+def identity_list(_args):
+    rows = [[service, name, entry.get("bot", ""), entry.get("private_key") or entry["key_file"]]
+            for service, entries in identities.load().items() for name, entry in entries.items()]
+    if rows:
+        _table([["SERVICE", "NAME", "BOT", "KEY FILE"], *rows])
+    else:
+        print("No identities. Add one with: sbxctl identity add github NAME")
+    return 0
+
+
+def identity_remove(args):
+    identities.get(args.service, args.name)
+    users = [name for name in config.user_profiles()
+             if config.load(name).get("identities", {}).get(args.service) == args.name]
+    if users:
+        raise config.ConfigError(f"{args.name} is used by: {', '.join(users)}")
+    identities.remove(args.service, args.name)
+    print(f"Removed {args.service} identity {args.name}. Its key file was not touched.")
+    return 0
+
+
 def _reference(value):
     if not value or value.startswith("-"):
         raise argparse.ArgumentTypeError("must be a name or reference")
+    return value
+
+
+def _identity_name(value):
+    if not identities.NAME.fullmatch(value):
+        raise argparse.ArgumentTypeError("use letters, numbers, hyphens and underscores")
     return value
 
 
@@ -156,8 +257,23 @@ def build_parser():
     evaluate.add_argument("--json", action="store_true", help="print JSON")
     evaluate.set_defaults(run=kits_evaluate)
 
+    identity = commands.add_parser("identity", help="manage the GitHub Apps and service keys sandboxes can use")
+    identity_commands = identity.add_subparsers(required=True, metavar="COMMAND")
+    listing = identity_commands.add_parser("list", help="list identities; never shows keys")
+    listing.set_defaults(run=identity_list)
     for name, run, text in [
+        ("add", identity_add, "save a GitHub App or the location of a service key"),
+        ("remove", identity_remove, "forget an identity; its key file is kept"),
+    ]:
+        command = identity_commands.add_parser(name, help=text)
+        command.add_argument("service", choices=sorted(config.SERVICES))
+        command.add_argument("name", metavar="NAME", type=_identity_name)
+        command.set_defaults(run=run)
+
+    for name, run, text in [
+        ("up", up, "create or start a sandbox, provision it and validate it"),
         ("create", create, "create a sandbox and start it"),
+        ("provision", provision, "bring a sandbox in line with its profile"),
         ("start", _on_sandbox(lifecycle.start), "start a sandbox and keep it running"),
         ("stop", _on_sandbox(lifecycle.stop), "stop a sandbox; its files are kept"),
         ("restart", _on_sandbox(lifecycle.restart), "stop and start a sandbox"),
@@ -165,13 +281,15 @@ def build_parser():
         ("validate", validate_sandbox, "check a sandbox and write a report"),
         ("connect", connect, "open a shell in a sandbox"),
         ("delete", delete, "delete a sandbox, unless it holds unpushed work"),
-        ("recreate", recreate, "delete a sandbox and create it again"),
+        ("recreate", recreate, "delete a sandbox, create it again and provision it"),
     ]:
         command = commands.add_parser(name, help=text)
         command.add_argument("profile", metavar="PROFILE")
         command.set_defaults(run=run)
         if name == "connect":
             command.add_argument("--workdir", metavar="DIR", help="directory inside the workspace to start in")
+        if name == "provision":
+            command.add_argument("--only", choices=list(steps.STEPS), help="run a single step")
         if name in ("delete", "recreate"):
             command.add_argument("--discard-work", action="store_true", help="delete even if work would be lost")
     return parser
@@ -181,7 +299,7 @@ def main(argv=None):
     args = build_parser().parse_args(argv)
     try:
         return args.run(args)
-    except (config.ConfigError, lifecycle.LifecycleError, sbx.SbxError) as exc:
+    except (config.ConfigError, github_app.GitHubError, lifecycle.LifecycleError, sbx.SbxError) as exc:
         error(str(exc))
         return 1
     except KeyboardInterrupt:

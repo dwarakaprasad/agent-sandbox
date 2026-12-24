@@ -20,9 +20,9 @@ class Check:
 
 
 def run(profile):
-    from . import sandbox
+    from . import github, sandbox
 
-    return sandbox.checks(profile)
+    return sandbox.checks(profile) + github.checks(profile)
 
 
 def write_report(name, checks):

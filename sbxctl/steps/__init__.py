@@ -1,0 +1,17 @@
+"""Bring an existing sandbox in line with its profile. Every step can be rerun."""
+
+from . import credentials, network, workspace
+
+# In the order they run: cloning needs both network access and credentials.
+STEPS = {
+    "network": network.apply,
+    "github": credentials.apply_github,
+    "services": credentials.apply_services,
+    "workspace": workspace.apply,
+}
+
+
+def run(profile, only=None):
+    for name, apply in STEPS.items():
+        if only in (None, name):
+            apply(profile)
