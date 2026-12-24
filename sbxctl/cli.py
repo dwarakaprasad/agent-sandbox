@@ -256,6 +256,57 @@ def identity_remove(args):
     return 0
 
 
+def skills_list(_args):
+    print("\n".join(sbx.skills()))
+    return 0
+
+
+def skills_add(args):
+    present = sorted(set(args.names) & set(sbx.skills()))
+    if present:
+        raise config.ConfigError(f"already in the store, so nothing was added: {', '.join(present)}")
+    steps.skills.add(args.repository, args.names)
+    return 0
+
+
+def _require_skills(names):
+    absent = sorted(set(names) - set(sbx.skills()))
+    if absent:
+        raise config.ConfigError(f"not in the store: {', '.join(absent)}")
+
+
+def _confirm_skills(action, names):
+    print(f"This will {action} for every sandbox on this machine: {', '.join(names)}")
+    try:
+        answer = input("Type yes to confirm: ")
+    except EOFError:
+        answer = ""
+    if answer.strip() != "yes":
+        raise config.ConfigError("not confirmed; nothing was changed")
+
+
+def skills_update(args):
+    _require_skills(args.names)
+    _confirm_skills("replace with the latest version, losing local changes,", args.names)
+    sbx.update_skills(args.names)
+    print(f"Up to date: {', '.join(args.names)}")
+    return 0
+
+
+def skills_remove(args):
+    _require_skills(args.names)
+    _confirm_skills("remove", args.names)
+    sbx.remove_skills(args.names)
+    print(f"Removed: {', '.join(args.names)}. A profile that lists a skill adds it again.")
+    return 0
+
+
+def _skill_name(value):
+    if not config.SKILL.fullmatch(value):
+        raise argparse.ArgumentTypeError("not a skill name")
+    return value
+
+
 def _reference(value):
     if not value or value.startswith("-"):
         raise argparse.ArgumentTypeError("must be a name or reference")
@@ -304,6 +355,21 @@ def build_parser():
         command = identity_commands.add_parser(name, help=text)
         command.add_argument("service", choices=sorted(config.SERVICES))
         command.add_argument("name", metavar="NAME", type=_identity_name)
+        command.set_defaults(run=run)
+
+    skills = commands.add_parser("skills", help="manage the skills that all sandboxes share")
+    skills_commands = skills.add_subparsers(required=True, metavar="COMMAND")
+    listing = skills_commands.add_parser("list", help="list the shared skills")
+    listing.set_defaults(run=skills_list)
+    for name, run, text in [
+        ("add", skills_add, "add skills from a Git repository; never replaces one"),
+        ("update", skills_update, "replace skills with their latest version"),
+        ("remove", skills_remove, "remove skills"),
+    ]:
+        command = skills_commands.add_parser(name, help=text)
+        if name == "add":
+            command.add_argument("repository", metavar="OWNER/REPOSITORY", type=_reference)
+        command.add_argument("names", metavar="SKILL", nargs="+", type=_skill_name)
         command.set_defaults(run=run)
 
     for name, run, text in [

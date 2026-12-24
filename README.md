@@ -4,7 +4,7 @@ Provision Docker Sandboxes for Claude Code from a reusable profile.
 
 **In development.** So far it can compare kits, manage the life of a
 sandbox, and set up GitHub access, network rules, repositories, tools, the shell,
-VS Code and Claude Code. Skills and Remote Control are not built yet.
+VS Code, Claude Code and skills. Remote Control is not built yet.
 
 ## Usage
 
@@ -45,6 +45,7 @@ checked. `--discard-work` skips the check, but still asks for the name.
 - `tools`: installs what `[tools]` asks for and the image lacks.
 - `shell`: sets up Zsh with your Oh My Zsh theme and plugins, and `JAVA_HOME`.
 
+- `skills`: adds the shared skills listed in the profile, if they are missing.
 - `vscode`: tells VS Code, in the sandbox only, to use Zsh and the bot's Git access.
 
 `connect`, `code` and `up` start in the profile's `workdir`; `--workdir DIR` chooses
@@ -126,6 +127,40 @@ towards your plan's usage.
 
 Claude Code updates itself in the background. Restart a running session to use
 the new version.
+
+## Skills
+
+There are two kinds:
+
+- **Shared skills** live in Docker's store on your machine. Every sandbox can read
+  them and none can change them.
+- **Project skills** come with a repository, in `.claude/skills`. There is nothing
+  to set up.
+
+```bash
+bin/sbxctl skills list
+bin/sbxctl skills add OWNER/REPOSITORY SKILL...
+bin/sbxctl skills update SKILL...   # replaces local changes; asks first
+bin/sbxctl skills remove SKILL...   # asks first
+```
+
+A profile can list the shared skills it needs:
+
+```toml
+[[skills]]
+repo = "anthropics/skills"
+select = ["pdf"]
+```
+
+**Changes to shared skills reach every sandbox on your machine.** A skill that is
+already in the store is never replaced by a profile or by `add`, even if it came
+from another repository. Always the latest version is installed, because `sbx`
+can't pin one. `sbx skills` is experimental, so Docker may change it.
+
+If a project skill has the same name as a shared one, Claude uses the shared one.
+`validate` reports this as PENDING.
+
+Only add skills you trust: Claude follows their instructions.
 
 ## Identities
 

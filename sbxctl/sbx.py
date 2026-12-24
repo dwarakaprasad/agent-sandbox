@@ -164,6 +164,24 @@ def remove_network_rule(name, rule_id):
     _run(["policy", "rm", "network", "--id", rule_id, "--sandbox", name, "--force"], timeout=60)
 
 
+def skills():
+    """Names in Docker's shared skills store."""
+    return json.loads(_run(["skills", "ls", "--json"], timeout=60))["skills"] or []
+
+
+def add_skills(repo, names):
+    """Without --force, sbx refuses to replace a skill that is already there."""
+    _run(["skills", "add", repo, *(part for name in names for part in ("--skill", name))], timeout=300)
+
+
+def update_skills(names):
+    _run(["skills", "update", *names], timeout=300)
+
+
+def remove_skills(names):
+    _run(["skills", "rm", "--force", *names], timeout=60)
+
+
 def remove(name):
     """Remove one sandbox without asking. Callers handle confirmation."""
     _run(["rm", "--force", name], timeout=300)

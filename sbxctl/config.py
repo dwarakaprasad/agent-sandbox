@@ -17,6 +17,7 @@ SPAWN_MODES = {"same-dir", "worktree", "session"}
 _SANDBOX_NAME = re.compile(r"(?=.{2,63}\Z)[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*")
 _PROFILE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 _REPOSITORY = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]*/(?!\.{1,2}\Z)[A-Za-z0-9._][A-Za-z0-9._-]*")
+SKILL = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 _HOST = re.compile(r"[A-Za-z0-9*\[][A-Za-z0-9*.:/\[\]-]*")
 _SIMPLE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 _MEMORY = re.compile(r"[1-9][0-9]*[mg]")
@@ -133,7 +134,8 @@ def _check(profile):
                     raise ConfigError("[[skills]] accepts only repo and select")
                 if not _matches(_REPOSITORY)(skill.get("repo")):
                     raise ConfigError('[[skills]] repo must be "OWNER/REPOSITORY"')
-                if "select" in skill and not _strings(skill["select"]):
+                names = skill.get("select")
+                if not (_strings(names) and names and all(SKILL.fullmatch(item) for item in names)):
                     raise ConfigError("[[skills]] select must be a list of skill names")
         elif not isinstance(value, dict):
             raise ConfigError(f"unknown setting: {name}")
