@@ -27,7 +27,8 @@ The unit tests need no `sbx`, GitHub App or Claude account.
 4. If the change affects a real sandbox, try it in a throwaway one and say in the pull
    request what you ran.
 5. Update the guides in `docs/` if commands, settings or messages change.
-6. Open a pull request.
+6. Open a pull request. GitHub runs the unit tests, and ShellCheck on `installers/`.
+   Both must pass before it can be merged.
 
 ## Ground rules
 

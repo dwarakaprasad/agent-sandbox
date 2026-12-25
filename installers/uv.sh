@@ -8,7 +8,7 @@ releases=https://github.com/astral-sh/uv/releases
 if [[ $1 == present || $1 == ">="* ]]; then from=$releases/latest/download; else from=$releases/download/$1; fi
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-cd "$work"
+cd "$work" || exit
 curl -fsSLO "$from/$name.tar.gz"
 curl -fsSL "$from/$name.tar.gz.sha256" > sums
 sha256sum --quiet --check sums

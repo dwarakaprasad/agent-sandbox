@@ -16,7 +16,7 @@ fi
 file=$version.linux-$arch.tar.gz
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-cd "$work"
+cd "$work" || exit
 curl -fsSLO "https://dl.google.com/go/$file"
 echo "$(curl -fsSL "https://dl.google.com/go/$file.sha256")  $file" > sums
 sha256sum --quiet --check sums
