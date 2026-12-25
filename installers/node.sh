@@ -17,7 +17,7 @@ fi
 name=node-$version-linux-$arch
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-cd "$work"
+cd "$work" || exit
 curl -fsSLO "https://nodejs.org/dist/$version/$name.tar.gz"
 curl -fsSL "https://nodejs.org/dist/$version/SHASUMS256.txt" | grep "  $name.tar.gz\$" > sums
 sha256sum --quiet --check sums
