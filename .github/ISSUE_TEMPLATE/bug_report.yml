@@ -1,0 +1,50 @@
+name: Bug report
+description: Something doesn't work as documented
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Remove tokens, keys, email addresses and private repository names before you paste anything.**
+        For a security problem, follow the [security policy](https://github.com/dwarakaprasad/agent-sandbox/blob/main/SECURITY.md) instead.
+        The [troubleshooting guide](https://github.com/dwarakaprasad/agent-sandbox/blob/main/docs/troubleshooting.md) covers common messages.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Include the command you ran, what you expected and the full message.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce it?
+    validations:
+      required: true
+  - type: textarea
+    id: validate
+    attributes:
+      label: Output of sbxctl validate
+      description: Only if the sandbox exists. Lines with FAIL or PENDING are enough.
+      render: text
+  - type: textarea
+    id: versions
+    attributes:
+      label: Versions
+      description: Leave out what you don't use.
+      value: |
+        sbxctl (release or commit):
+        sbx:
+        Operating system:
+        Python:
+        Claude Code:
+        VS Code:
+    validations:
+      required: true
+  - type: checkboxes
+    id: clean
+    attributes:
+      label: Before you submit
+      options:
+        - label: I removed tokens, keys and personal data.
+          required: true

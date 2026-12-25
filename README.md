@@ -40,10 +40,11 @@ App. Follow [Setup](docs/setup.md).
 - [Limitations](docs/limitations.md): what doesn't work, and why
 - [Troubleshooting](docs/troubleshooting.md): messages and what to do about them
 
-## Development
+## Contributing
 
-`sbxctl` uses only Python's standard library. Run the tests with
-`python3 -m unittest`.
+Bug reports and pull requests are welcome; start with [Contributing](CONTRIBUTING.md).
+Report vulnerabilities as the [security policy](SECURITY.md) describes, not in a public
+issue. The [changelog](CHANGELOG.md) lists what changed in each release.
 
 ## License
 
