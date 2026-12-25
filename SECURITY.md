@@ -6,14 +6,12 @@ Fixes go into the latest release and the `main` branch. Older versions get none.
 
 ## Reporting a vulnerability
 
-**Don't describe a vulnerability in a public issue, discussion or pull request.**
+**Don't describe a vulnerability in a public issue or pull request.** Report it privately
+instead:
+[Report a vulnerability](https://github.com/dwarakaprasad/agent-sandbox/security/advisories/new).
+You need a GitHub account. Only you and the maintainer can see the report.
 
-If this repository's **Security** tab shows **Report a vulnerability**, use it. It
-reaches only the maintainer. If it doesn't, open an issue that says only that you want
-to report a security problem, with no details, and the maintainer will arrange a
-private way to talk.
-
-Never include real tokens, private keys or unredacted logs, in private reports either.
+Leave out real tokens, private keys and unredacted logs, even there.
 
 Please say what an attacker could do, how to reproduce it, and which versions of
 `sbxctl`, `sbx`, Claude Code and VS Code you used.
