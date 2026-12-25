@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Troubleshooting guide
+    url: https://github.com/dwarakaprasad/agent-sandbox/blob/main/docs/troubleshooting.md
+    about: Common messages and what to do about them
+  - name: Security policy
+    url: https://github.com/dwarakaprasad/agent-sandbox/blob/main/SECURITY.md
+    about: How to report a vulnerability. Don't post details in an issue.
